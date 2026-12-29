@@ -20,6 +20,16 @@ class FormatterTests(unittest.TestCase):
     def test_invalid_json(self):
         with patch('sys.stdin', io.StringIO('{')), redirect_stderr(io.StringIO()):
             self.assertEqual(main([]), 1)
+    def test_html_escapes_untrusted_values(self):
+        result = format_alert({"title": "<script>", "host": "a&b", "description": '"x"'}, 'html')
+        self.assertEqual(result, '&lt;script&gt;<br>\nHost: a&amp;b<br>\n<br>\n&quot;x&quot;')
+    def test_zabbix_parameters_preserve_spaces(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            result = main(['--zabbix', 'Disk full', 'server 1', 'High', 'PROBLEM', '12:30', '42', 'Disk 100%'])
+        self.assertEqual(result, 0)
+        self.assertIn('Host: server 1\nSeverity: High', out.getvalue())
+        self.assertIn('Disk 100%', out.getvalue())
 
 if __name__ == '__main__':
     unittest.main()
